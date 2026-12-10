@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "author": "LEFTBEHIND",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp32",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": 12.6,
+      "left": 272.4,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -50.4,
+      "left": 60,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 48,
+      "left": 24,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    ["esp32:TX", "$serialMonitor:RX", "", []],
+    ["esp32:RX", "$serialMonitor:TX", "", []],
+    ["ultrasonic1:VCC", "esp32:VIN", "red", []],
+    ["ultrasonic1:TRIG", "esp32:D5", "green", []],
+    ["ultrasonic1:ECHO", "esp32:D18", "blue", []],
+    ["ultrasonic1:GND", "esp32:GND.1", "black", []],
+    ["esp32:D2", "r1:1", "orange", []],
+    ["r1:2", "led1:A", "orange", []],
+    ["led1:C", "esp32:GND.2", "black", []]
+  ],
+  "dependencies": {}
+}
