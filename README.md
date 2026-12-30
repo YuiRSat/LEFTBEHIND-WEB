@@ -1,16 +1,21 @@
 # LEFTBEHIND
 
-A local belongings reminder refactored from the original single HTML prototype into a Laravel application. It uses Blade templates, PHP controllers, Eloquent models, and a local SQLite database. No third-party service is required at runtime.
+A belongings reminder refactored from the original single HTML prototype into a Laravel application. It uses Blade templates, PHP controllers, Eloquent models, and Supabase Postgres for app data plus a Supabase sensor bridge for ESP32/Wokwi scans.
 
 ## Start on localhost (Windows)
 
-Install PHP 8.3+ with the `pdo_sqlite` extension and Composer. From this folder, run:
+Install PHP 8.3+ with the `pdo_pgsql` extension (and `pdo_sqlite` if you want the optional local SQLite mode) and Composer. From this folder:
 
 ```powershell
-.\start-local.ps1
+composer install
+Copy-Item .env.example .env
+# Fill in the Supabase values in .env (see below), then:
+php artisan key:generate
+php artisan migrate --seed --force
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-The first run installs PHP packages, creates `.env` and the SQLite database, generates an app key, migrates and seeds sample belongings, and starts the server at **http://127.0.0.1:8000**. Stop it with Ctrl+C. After setup, you can run `php artisan serve --host=127.0.0.1 --port=8000` directly.
+Open **http://127.0.0.1:8000** and sign up. Stop the server with Ctrl+C.
 
 ## Features
 
@@ -22,7 +27,7 @@ The first run installs PHP packages, creates `.env` and the SQLite database, gen
 - Simulated RFID card approval and lock state (EMP-001, EMP-002, ADMIN-001)
 - Responsive burgundy, warm gray, and white interface
 
-Camera, RFID reader, and physical lock hardware remain simulated until connected to real devices. Data is stored in `database/database.sqlite` on this computer.
+Camera, RFID reader, and physical lock hardware remain simulated until connected to real devices. App data is stored in the Supabase Postgres database (or `database/database.sqlite` if you switch `DB_CONNECTION=sqlite`).
 
 ## ESP32 + HC-SR04 simulation
 
@@ -30,7 +35,7 @@ The [`wokwi/`](wokwi/README.md) folder contains a Wokwi ESP32 project that reads
 
 ### Offline / mock mode (no hosted Supabase needed)
 
-With `SUPABASE_MODE=auto` (default), the app uses **local mock mode** when `SUPABASE_URL` / `SUPABASE_KEY` are empty. Raw scans are stored in the local `sensor_scans` table and applied by:
+With `SUPABASE_MODE=auto` (default), the app uses **local mock mode** when `SUPABASE_URL` / `SUPABASE_KEY` are empty. Raw scans are stored in the local `local_sensor_scans` table and applied by:
 
 ```powershell
 php artisan sensor:simulate "Storage box sensor (demo)" --distance=12 --sync
@@ -41,14 +46,14 @@ You can also queue scans through the Settings page (Sensor devices & offline tes
 
 ### Main app database in Supabase Postgres
 
-By default the app's tables (`users`, `belongings`, `activities`, `settings`, `household_members`, `reminders`, `sessions`, `sensor_scans`, `sensor_devices`) live in Supabase Postgres. Laravel still handles login/signup, but accounts are stored in Supabase's `public.users` table.
+By default the app's tables (`users`, `belongings`, `activities`, `settings`, `household_members`, `reminders`, `sessions`, `local_sensor_scans`, `sensor_devices`) live in Supabase Postgres. Laravel still handles login/signup, but accounts are stored in Supabase's `public.users` table. The `public.sensor_scans` table created by `supabase/schema.sql` is the remote table written by the ESP32/Wokwi device; Laravel keeps its synced copy in `local_sensor_scans` to avoid name collisions.
 
 1. Enable the PHP PostgreSQL extension (`extension=pgsql` and `extension=pdo_pgsql` in `php.ini`).
-2. Open **Connect** in your Supabase dashboard and copy the **Session pooler** connection string (host `aws-0-REGION.pooler.supabase.com`, port `5432`, user `postgres.YOUR-REF`). You may need to reset/view the database password under **Settings → Database**.
+2. Open **Connect** in your Supabase dashboard and copy the **Session pooler** connection string (host `aws-REGION.pooler.supabase.com`, port `5432`, user `postgres.YOUR-REF`). You may need to reset/view the database password under **Settings → Database**.
 3. Paste it into `.env`:
    ```dotenv
    DB_CONNECTION=pgsql
-   DB_URL=postgresql://postgres.YOUR-REF:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres
+   DB_URL=postgresql://postgres.YOUR-REF:PASSWORD@aws-REGION.pooler.supabase.com:5432/postgres
    DB_SSLMODE=require
    SESSION_DRIVER=database
    ```
@@ -103,7 +108,7 @@ Send `X-Sensor-Token` (or `Authorization: Bearer <token>`) when `SENSOR_WEBHOOK_
 ### Tests
 
 ```powershell
-php artisan test
+.\vendor\bin\phpunit
 ```
 
-Requires `composer install` first (there is no `vendor/` in the repo).
+Tests run against in-memory SQLite (`phpunit.xml` blanks `DB_URL`), so they never touch your Supabase data. Requires `composer install` first (there is no `vendor/` in the repo).

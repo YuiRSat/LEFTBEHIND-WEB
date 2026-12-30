@@ -1,5 +1,6 @@
 /vendor
 /.env
+/.phpunit.result.cache
 /bootstrap/cache/*.php
 /database/database.sqlite
 /storage/framework/cache/data/*
